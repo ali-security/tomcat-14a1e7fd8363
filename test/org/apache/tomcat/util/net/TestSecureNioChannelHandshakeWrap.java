@@ -190,6 +190,46 @@ public class TestSecureNioChannelHandshakeWrap {
     }
 
 
+    @Test
+    public void testNioGatheringWriteClearsPendingHandshakeWrap() throws Exception {
+        SecureNioChannel channel = createNioChannel(new NeedWrapSSLEngine());
+        markOutboundPending(channel);
+
+        ByteBuffer dst = ByteBuffer.allocate(8192);
+        channel.read(dst);
+        Assert.assertTrue(getNeedHandshakeWrap(channel));
+
+        channel.write(new ByteBuffer[] { ByteBuffer.wrap(new byte[16]) }, 0, 1);
+        Assert.assertFalse(getNeedHandshakeWrap(channel));
+
+        markOutboundPending(channel);
+        sendFromPeer();
+        channel.read(dst);
+        Assert.assertTrue(getNeedHandshakeWrap(channel));
+    }
+
+
+    @Test
+    public void testNioResetClearsPendingHandshakeWrap() throws Exception {
+        SecureNioChannel channel = createNioChannel(new NeedWrapSSLEngine());
+        markOutboundPending(channel);
+
+        ByteBuffer dst = ByteBuffer.allocate(8192);
+        channel.read(dst);
+        Assert.assertTrue(getNeedHandshakeWrap(channel));
+
+        channel.reset(accepted, null);
+        Assert.assertFalse(getNeedHandshakeWrap(channel));
+
+        channel.sslEngine = new NeedWrapSSLEngine();
+        channel.handshakeComplete = true;
+        markOutboundPending(channel);
+        sendFromPeer();
+        channel.read(dst);
+        Assert.assertTrue(getNeedHandshakeWrap(channel));
+    }
+
+
     // ---- SecureNio2Channel (NIO2) -------------------------------------------
 
     /**
